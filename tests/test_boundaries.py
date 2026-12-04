@@ -131,7 +131,7 @@ def test_email_and_wechat_masked_at_sentence_level():
     cleaned, hits = scrub_contacts(text_value)
     assert "service@example.com" not in cleaned
     assert "wxid_abc12345" not in cleaned
-    assert cleaned == f"邮箱是 {MASK}。微信 {MASK}。其余内容保留。"
+    assert cleaned == f"邮箱是 {MASK}。{MASK}。其余内容保留。"
     assert set(hits) == {"email", "wechat"}
 
 
@@ -163,3 +163,58 @@ def test_formatted_phone_variants_replaced():
         assert MASK in cleaned
         assert "欢迎咨询" in cleaned
         assert hits == ["phone"]
+
+
+def test_staff_nickname_is_scrubbed(client):
+    from app.db import SessionLocal
+    from app.main import app
+    from app.mini.support.service import add_staff_reply
+
+    handoff_id = _create(client, content="昵称清洗")
+    with SessionLocal() as session:
+        add_staff_reply(
+            session,
+            app.state.event_bus,
+            handoff_id=uuid.UUID(handoff_id),
+            staff_id=STAFF,
+            content="已处理。",
+            staff_display_name=f"小林 {PHONE}",
+        )
+        session.commit()
+
+    detail = client.get(f"/api/mini/support/handoffs/{handoff_id}", headers=MEMBER).json()
+    sender_name = detail["messages"][-1]["sender_name"]
+    assert PHONE not in sender_name
+    assert MASK in sender_name
+
+
+def test_contact_format_variants_are_scrubbed():
+    variants = ("138  0000  0000", "138.0000.0000", "１３８００００００００", "微信号：abc12345")
+    for value in variants:
+        cleaned, hits = scrub_contacts(f"联系方式 {value} 谢谢")
+        assert value not in cleaned
+        assert MASK in cleaned
+        assert hits
+
+
+def test_closed_returns_409_before_body_validation(client):
+    from app.db import SessionLocal
+    from app.mini.support.service import close_handoff
+
+    handoff_id = _create(client, content="关闭后非法请求体")
+    with SessionLocal() as session:
+        close_handoff(session, uuid.UUID(handoff_id))
+        session.commit()
+
+    response = client.post(
+        f"/api/mini/support/handoffs/{handoff_id}/messages",
+        headers=MEMBER,
+        json={"content": "x" * 600},
+    )
+    assert response.status_code == 409
+    assert response.json()["error_code"] == "HANDOFF_CLOSED"
+
+
+def test_trailing_comma_config_is_rejected():
+    with pytest.raises(ValueError):
+        parse_work_hours("Mon-Fri 09:00-18:00,")

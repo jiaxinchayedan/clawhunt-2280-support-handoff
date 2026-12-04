@@ -48,7 +48,8 @@ def _serialize_handoff(handoff: SupportHandoff, in_work_hours: bool | None = Non
 def _serialize_message(message: SupportHandoffMessage) -> dict:
     content, _ = scrub_contacts(message.content)
     if message.sender_type == "staff":
-        sender_name = message.sender_display_name or DEFAULT_STAFF_NAME
+        raw_name = message.sender_display_name or DEFAULT_STAFF_NAME
+        sender_name, _ = scrub_contacts(raw_name)
     else:
         sender_name = None
     return {
@@ -246,11 +247,12 @@ def add_staff_reply(
         )
 
     now = _now()
+    display_name, _ = scrub_contacts(staff_display_name or DEFAULT_STAFF_NAME)
     message = SupportHandoffMessage(
         handoff_id=handoff.id,
         sender_type="staff",
         content=sanitized,
-        sender_display_name=(staff_display_name or DEFAULT_STAFF_NAME)[:64],
+        sender_display_name=display_name[:64],
         org_id=handoff.org_id,
         site_id=handoff.site_id,
         created_by=staff_id,

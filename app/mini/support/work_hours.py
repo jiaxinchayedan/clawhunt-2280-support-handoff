@@ -44,10 +44,11 @@ def _parse_time(value: str) -> time:
 
 def parse_work_hours(spec: str) -> tuple[Segment, ...]:
     segments: list[Segment] = []
-    for raw in spec.split(","):
+    parts = spec.split(",")
+    if any(not part.strip() for part in parts):
+        raise ValueError("SUPPORT_WORK_HOURS contains an empty segment")
+    for raw in parts:
         part = raw.strip()
-        if not part:
-            continue
         match = SEGMENT_RE.match(part)
         if not match:
             raise ValueError(f"invalid SUPPORT_WORK_HOURS segment: {part!r}")

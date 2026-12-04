@@ -87,10 +87,16 @@ def get_handoff(
     return service.detail_for_handoff(db, handoff, tz_name, segments)
 
 
+def own_open_handoff(handoff: SupportHandoff = Depends(own_handoff)) -> SupportHandoff:
+    if handoff.status == "closed":
+        raise ApiError(409, "HANDOFF_CLOSED", "请求已关闭，不能继续追加消息")
+    return handoff
+
+
 @router.post("/handoffs/{handoff_id}/messages", status_code=status.HTTP_201_CREATED)
 def append_message(
     payload: MessageCreate,
-    handoff: SupportHandoff = Depends(own_handoff),
+    handoff: SupportHandoff = Depends(own_open_handoff),
     db: Session = Depends(get_db),
     member_id: uuid.UUID = Depends(_member_id),
 ) -> dict:
