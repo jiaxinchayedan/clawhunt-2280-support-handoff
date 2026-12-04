@@ -13,7 +13,7 @@ import re
 MASK = "[联系方式已隐藏]"
 
 CONTACT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("phone", re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")),
+    ("phone", re.compile(r"(?<!\d)(?:\+?86[\s\-]?)?1[3-9]\d(?:[\s\-]?\d{4}){2}(?!\d)")),
     ("email", re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")),
     ("wechat", re.compile(r"(?:wxid|wechat|wx)\s*[:：]?\s*[A-Za-z0-9_\-]{4,20}", re.IGNORECASE)),
 )

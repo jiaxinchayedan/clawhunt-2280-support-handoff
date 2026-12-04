@@ -154,3 +154,12 @@ def test_foreign_or_malformed_id_returns_404_before_body_validation(client):
     malformed = client.get("/api/mini/support/handoffs/not-a-uuid", headers=MEMBER)
     assert malformed.status_code == 404
     assert malformed.json()["error_code"] == "HANDOFF_NOT_FOUND"
+
+
+def test_formatted_phone_variants_replaced():
+    for value in ("+86 138 0000 0000", "138-0000-0000", "+8613800000000"):
+        cleaned, hits = scrub_contacts(f"联系电话 {value}，欢迎咨询。")
+        assert value not in cleaned
+        assert MASK in cleaned
+        assert "欢迎咨询" in cleaned
+        assert hits == ["phone"]
