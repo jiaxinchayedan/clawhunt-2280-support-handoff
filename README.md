@@ -154,7 +154,7 @@ add_staff_reply(
 
 | 命令 | 结果 |
 |---|---|
-| `alembic upgrade head && pytest -q tests/` | `14 passed`，退出码 0 |
+| `alembic upgrade head && pytest -q tests/` | `18 passed`，退出码 0 |
 | `pytest -q tests/test_handoff_limit.py -s` | `1 passed`；`created=1 rejected=1 code=TOO_MANY_OPEN_HANDOFFS` |
 | `pytest -q tests/test_work_hours.py -s` | `2 passed`；`wed_1000=True sat_1000=False` |
 | `pytest -q tests/test_access.py -s` | `1 passed`；closed 追加 409 `HANDOFF_CLOSED`、他人读取 404 |
