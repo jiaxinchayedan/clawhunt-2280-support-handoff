@@ -12,6 +12,7 @@ from app.db import get_db
 from app.errors import ApiError
 from app.mini.support import service
 from app.mini.support.schemas import HandoffCreate, MessageCreate
+from app.models import SupportHandoff
 
 router = APIRouter(prefix="/api/mini/support", tags=["mini-support"])
 settings = load_settings()
@@ -28,6 +29,16 @@ def _member_id(x_member_id: str | None = Header(default=None, alias="X-Member-Id
 
 def _context(request: Request):
     return request.app.state.work_segments, request.app.state.settings.timezone
+
+
+def own_handoff(
+    handoff_id: str,
+    db: Session = Depends(get_db),
+    member_id: uuid.UUID = Depends(_member_id),
+) -> SupportHandoff:
+    """Resolve ownership before body validation, so foreign ids always return 404."""
+
+    return service.resolve_own_handoff(db, member_id, handoff_id)
 
 
 @router.post("/handoffs", status_code=status.HTTP_201_CREATED)
@@ -68,20 +79,19 @@ def list_handoffs(
 
 @router.get("/handoffs/{handoff_id}")
 def get_handoff(
-    handoff_id: uuid.UUID,
     request: Request,
+    handoff: SupportHandoff = Depends(own_handoff),
     db: Session = Depends(get_db),
-    member_id: uuid.UUID = Depends(_member_id),
 ) -> dict:
     segments, tz_name = _context(request)
-    return service.get_detail(db, member_id, handoff_id, tz_name, segments)
+    return service.detail_for_handoff(db, handoff, tz_name, segments)
 
 
 @router.post("/handoffs/{handoff_id}/messages", status_code=status.HTTP_201_CREATED)
 def append_message(
-    handoff_id: uuid.UUID,
     payload: MessageCreate,
+    handoff: SupportHandoff = Depends(own_handoff),
     db: Session = Depends(get_db),
     member_id: uuid.UUID = Depends(_member_id),
 ) -> dict:
-    return service.append_member_message(db, member_id, handoff_id, payload.content)
+    return service.append_to_handoff(db, handoff, member_id, payload.content)

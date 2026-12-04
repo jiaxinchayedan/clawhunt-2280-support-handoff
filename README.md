@@ -146,15 +146,15 @@ add_staff_reply(
 ## 联系方式清洗规则
 
 1. 匹配 11 位手机号、邮箱、`wx/wxid/wechat` 前缀。
-2. 以 `。！？；` 或换行切句，命中所在**整句**替换为 `[联系方式已隐藏]`，不做部分掩码。
-3. 文本没有分句符时整段替换；替换后再扫描一次，若仍有残留则整段替换，确保不泄露。
+2. 命中的联系方式**片段整体**替换为 `[联系方式已隐藏]`，不做部分掩码（不会出现 `138****0000`），其余文字保留。
+3. 替换后再扫描一次，若仍有残留则整段替换，确保不泄露。
 4. 写入前清洗（库中不留原文），读取时再清洗一次（防御历史脏数据），命中写 `alert_logs`。
 
 ## 验证记录（2026-12-04，本机 PostgreSQL 16.14）
 
 | 命令 | 结果 |
 |---|---|
-| `alembic upgrade head && pytest -q tests/` | `18 passed`，退出码 0 |
+| `alembic upgrade head && pytest -q tests/` | `19 passed`，退出码 0 |
 | `pytest -q tests/test_handoff_limit.py -s` | `1 passed`；`created=1 rejected=1 code=TOO_MANY_OPEN_HANDOFFS` |
 | `pytest -q tests/test_work_hours.py -s` | `2 passed`；`wed_1000=True sat_1000=False` |
 | `pytest -q tests/test_access.py -s` | `1 passed`；closed 追加 409 `HANDOFF_CLOSED`、他人读取 404 |

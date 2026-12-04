@@ -149,10 +149,20 @@ def list_handoffs(db: Session, member_id: uuid.UUID, status: str | None, timezon
     return {"items": [_serialize_handoff(row, in_work_hours=in_work_hours) for row in rows]}
 
 
-def _get_own_handoff(db: Session, member_id: uuid.UUID, handoff_id: uuid.UUID) -> SupportHandoff:
+def resolve_own_handoff(db: Session, member_id: uuid.UUID, handoff_id: str | uuid.UUID) -> SupportHandoff:
+    """Ownership check used as a FastAPI dependency, before any body validation.
+
+    A malformed id returns the same 404 as a foreign id: the API must not let a
+    caller distinguish "exists but not yours" from "not a valid id".
+    """
+
+    try:
+        parsed = handoff_id if isinstance(handoff_id, uuid.UUID) else uuid.UUID(str(handoff_id))
+    except (ValueError, AttributeError, TypeError) as exc:
+        raise ApiError(404, "HANDOFF_NOT_FOUND", "请求不存在") from exc
     handoff = db.execute(
         select(SupportHandoff).where(
-            SupportHandoff.id == handoff_id,
+            SupportHandoff.id == parsed,
             SupportHandoff.member_id == member_id,
             SupportHandoff.deleted_at.is_(None),
         )
@@ -163,10 +173,7 @@ def _get_own_handoff(db: Session, member_id: uuid.UUID, handoff_id: uuid.UUID) -
     return handoff
 
 
-def get_detail(
-    db: Session, member_id: uuid.UUID, handoff_id: uuid.UUID, timezone_name: str, segments
-) -> dict:
-    handoff = _get_own_handoff(db, member_id, handoff_id)
+def detail_for_handoff(db: Session, handoff: SupportHandoff, timezone_name: str, segments) -> dict:
     messages = db.execute(
         select(SupportHandoffMessage)
         .where(
@@ -180,10 +187,7 @@ def get_detail(
     return payload
 
 
-def append_member_message(
-    db: Session, member_id: uuid.UUID, handoff_id: uuid.UUID, content: str
-) -> dict:
-    handoff = _get_own_handoff(db, member_id, handoff_id)
+def append_to_handoff(db: Session, handoff: SupportHandoff, member_id: uuid.UUID, content: str) -> dict:
     if handoff.status == "closed":
         raise ApiError(409, "HANDOFF_CLOSED", "请求已关闭，不能继续追加消息")
     body = content.strip()

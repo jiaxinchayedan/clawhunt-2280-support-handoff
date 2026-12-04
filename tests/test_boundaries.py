@@ -121,7 +121,7 @@ def test_list_scoped_to_member_and_status(client):
 
 def test_partial_mask_is_not_kept():
     cleaned, hits = scrub_contacts(f"我的手机是{PHONE}，随时联系。")
-    assert cleaned == f"{MASK}，随时联系。" or cleaned.startswith(MASK)
+    assert cleaned == f"我的手机是{MASK}，随时联系。"
     assert PHONE not in cleaned
     assert hits == ["phone"]
 
@@ -131,11 +131,26 @@ def test_email_and_wechat_masked_at_sentence_level():
     cleaned, hits = scrub_contacts(text_value)
     assert "service@example.com" not in cleaned
     assert "wxid_abc12345" not in cleaned
-    assert "其余内容保留。" in cleaned
+    assert cleaned == f"邮箱是 {MASK}。微信 {MASK}。其余内容保留。"
     assert set(hits) == {"email", "wechat"}
 
 
-def test_no_delimiter_masks_whole_text():
+def test_match_inside_text_is_replaced_in_place():
     cleaned, hits = scrub_contacts(f"电话{PHONE}")
-    assert cleaned == MASK
+    assert cleaned == f"电话{MASK}"
     assert hits == ["phone"]
+
+
+def test_foreign_or_malformed_id_returns_404_before_body_validation(client):
+    handoff_id = _create(client, content="归属校验顺序")
+    foreign = client.post(
+        f"/api/mini/support/handoffs/{handoff_id}/messages",
+        headers=OTHER,
+        json={"content": "x" * 600},
+    )
+    assert foreign.status_code == 404
+    assert foreign.json()["error_code"] == "HANDOFF_NOT_FOUND"
+
+    malformed = client.get("/api/mini/support/handoffs/not-a-uuid", headers=MEMBER)
+    assert malformed.status_code == 404
+    assert malformed.json()["error_code"] == "HANDOFF_NOT_FOUND"
